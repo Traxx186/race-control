@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Microsoft.AspNet.SignalR.Client;
 using Newtonsoft.Json.Linq;
@@ -8,7 +9,9 @@ using RaceControl.Data.Events;
 
 namespace RaceControl.Server.Championships;
 
-public class Formula3(ILogger<Formula3> logger, CancellationTokenSource cts) : IChampionship
+public class Formula3(
+    ILogger<Formula3> logger,
+    CancellationTokenSource cts) : IChampionship
 {
     private const string LiveTimingUrl = "https://ltss.fiaformula2.com/streaming";
 
@@ -32,24 +35,16 @@ public class Formula3(ILogger<Formula3> logger, CancellationTokenSource cts) : I
     /// </summary>
     private bool _hasStarted;
 
-    /// <summary>
     /// <inheritdoc/>
-    /// </summary>
     public event EventHandler<FlagChangedEventArgs>? FlagParsed;
 
-    /// <summary>
     /// <inheritdoc/>
-    /// </summary>
     public event EventHandler? SessionFinished;
 
-    /// <summary>
     /// <inheritdoc/>
-    /// </summary>
     public bool Connected => _connection!.State == ConnectionState.Connected;
 
-    /// <summary>
     /// <inheritdoc/>
-    /// </summary>
     public async Task StartAsync()
     {
         logger.LogInformation("[Formula 3] Starting API connection");
@@ -79,9 +74,7 @@ public class Formula3(ILogger<Formula3> logger, CancellationTokenSource cts) : I
         await Task.WhenAny(_proxy!.Invoke("JoinFeeds", "F3", Feeds), Task.Delay(Timeout.Infinite, cts.Token));
     }
 
-    /// <summary>
     /// <inheritdoc/>
-    /// </summary>
     public void Stop()
     {
         FlagParsed = null;
@@ -97,18 +90,15 @@ public class Formula3(ILogger<Formula3> logger, CancellationTokenSource cts) : I
         _connection = null;
     }
 
-    /// <summary>
+
     /// <inheritdoc/>
-    /// Formula 3 live timing API doesn't support Race control messages
-    /// </summary>
+    /// Formula 2 live timing API doesn't support Race control messages
     public void ParseRaceControlMessage(RaceControlMessageLiveTimingDto raceControlMessageLiveTiming)
     {
         return;
     }
 
-    /// <summary>
     /// <inheritdoc/>
-    /// </summary>
     public void ParseTrackStatusMessage(TrackStatusMessageLiveTimingDto trackStatusMessageLiveTiming)
     {
         if (!short.TryParse(trackStatusMessageLiveTiming.Value, out var status))
@@ -130,9 +120,7 @@ public class Formula3(ILogger<Formula3> logger, CancellationTokenSource cts) : I
         OnFlagParsed(flag);
     }
 
-    /// <summary>
     /// <inheritdoc/>
-    /// </summary>
     public void ParseSessionStatusMessageAsync(SessionStatusMessageLiveTimingDto sessionStatusMessageLiveTiming)
     {
         if (sessionStatusMessageLiveTiming.Value.Equals("Started", StringComparison.OrdinalIgnoreCase))
@@ -163,6 +151,7 @@ public class Formula3(ILogger<Formula3> logger, CancellationTokenSource cts) : I
         logger.LogInformation("[Formula 3] Session feed message ignored");
     }
 
+    /// <inheritdoc/>
     public async Task<Dictionary<EventDto, SessionDto[]>> FetchRaceCalendarAsync()
     {
         return new Dictionary<EventDto, SessionDto[]>();
@@ -213,4 +202,14 @@ public class Formula3(ILogger<Formula3> logger, CancellationTokenSource cts) : I
         SessionFinished?.Invoke(this, EventArgs.Empty);
         SessionFinished = null;
     }
+
+    /// <summary>
+    /// Parses the timestamp plus offset to a UTC <see cref="DateTime"/>.
+    /// </summary>
+    /// <param name="timestamp">Timestamp to parse.</param>
+    /// <param name="offset">Offset of the given timestamp.</param>
+    /// <returns>The parsed <see cref="DateTime"/>.</returns>
+    private static DateTime ParseDateTime(string timestamp, string offset) =>
+        DateTime.ParseExact($"{timestamp}{offset}", "yyyy-MM-ddTHH:mm:ssK", CultureInfo.InvariantCulture)
+            .ToUniversalTime();
 }
