@@ -1,16 +1,16 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Net;
+using Microsoft.AspNet.SignalR.Client;
+using Newtonsoft.Json.Linq;
 using RaceControl.Data.Dtos;
 using RaceControl.Data.Dtos.LiveTimingDtos;
 using RaceControl.Data.Enums;
 using RaceControl.Data.Events;
-using RaceControl.Server.SignalR;
 
 namespace RaceControl.Server.Championships;
 
 public class Formula3(ILogger<Formula3> logger, CancellationTokenSource cts) : IChampionship
 {
-    private const string LiveTimingUrl = "https://ltss.fiaformula2.com";
+    private const string LiveTimingUrl = "https://ltss.fiaformula2.com/streaming";
 
     /// <summary>
     /// Which SignalR feeds to subscribe to when connection to the live timing API.
@@ -18,19 +18,19 @@ public class Formula3(ILogger<Formula3> logger, CancellationTokenSource cts) : I
     private static readonly string[] Feeds = ["status"];
 
     /// <summary>
-    /// The SignalR <see cref="Client"/> connection object.
+    /// The connection object.
     /// </summary>
-    private Client? _signalR;
+    private HubConnection? _connection;
+
+    /// <summary>
+    /// Proxy of the connected hub.
+    /// </summary>
+    private IHubProxy? _proxy;
 
     /// <summary>
     /// If the session has actually started.
     /// </summary>
     private bool _hasStarted;
-
-    /// <summary>
-    /// The global CancellationToken.
-    /// </summary>
-    private readonly CancellationToken _cancellationToken = cts.Token;
 
     /// <summary>
     /// <inheritdoc/>
@@ -45,7 +45,7 @@ public class Formula3(ILogger<Formula3> logger, CancellationTokenSource cts) : I
     /// <summary>
     /// <inheritdoc/>
     /// </summary>
-    public bool Connected => _signalR?.Running ?? false;
+    public bool Connected => _connection!.State == ConnectionState.Connected;
 
     /// <summary>
     /// <inheritdoc/>
@@ -54,19 +54,29 @@ public class Formula3(ILogger<Formula3> logger, CancellationTokenSource cts) : I
     {
         logger.LogInformation("[Formula 3] Starting API connection");
 
-        _signalR = new Client(
-            LiveTimingUrl,
-            "streaming",
-            new Version(2, 1),
-            "/streaming"
-        );
+        _connection = new HubConnection(LiveTimingUrl, useDefaultUrl: false);
+        _connection.CookieContainer = new CookieContainer();
+        _connection.Protocol = new Version(2, 1);
+        _connection.Closed += () => logger.LogInformation("[Formula 3] Hub connection closed");
+        _connection.Reconnecting += () => logger.LogInformation("[Formula 3] Reconnecting");
+        _connection.Reconnected += () => logger.LogInformation("[Formula 3] Reconnected");
+        _connection.Error += e =>
+        {
+            logger.LogError("[Formula 3] Error occured: {error}", e.Message);
+            OnSessionFinished();
+        };
 
-        _signalR.Error += _ => OnSessionFinishedAsync();
-        _signalR.On<JsonArray>("trackfeed", HandleTrackFeedMessage);
-        _signalR.On<JsonArray>("sessionfeed", HandleSessionFeedMessageAsync);
+#if DEBUG
+        _connection.TraceWriter = Console.Out;
+        _connection.TraceLevel = TraceLevels.All;
+#endif
 
-        await _signalR.StartAsync(_cancellationToken);
-        await _signalR.InvokeAsync("JoinFeeds", _cancellationToken, "F3", Feeds);
+        _proxy = _connection.CreateHubProxy("streaming");
+        _proxy.On<string, JObject>("trackfeed", (_, data) => HandleEventMessage("trackfeed", data));
+        _proxy.On<string, JObject>("sessionfeed", (_, data) => HandleEventMessage("sessionfeed", data));
+
+        await Task.WhenAny(_connection!.Start(), Task.Delay(Timeout.Infinite, cts.Token));
+        await Task.WhenAny(_proxy!.Invoke("JoinFeeds", "F3", Feeds), Task.Delay(Timeout.Infinite, cts.Token));
     }
 
     /// <summary>
@@ -76,14 +86,15 @@ public class Formula3(ILogger<Formula3> logger, CancellationTokenSource cts) : I
     {
         FlagParsed = null;
 
-        if (!_hasStarted || _signalR is null)
+        if (!_hasStarted || _connection is null)
             return;
 
         logger.LogInformation("[Formula 3] Closing API connection");
         _hasStarted = false;
 
-        _signalR!.Stop();
-        _signalR = null;
+        _connection?.Stop();
+        _proxy = null;
+        _connection = null;
     }
 
     /// <summary>
@@ -144,7 +155,7 @@ public class Formula3(ILogger<Formula3> logger, CancellationTokenSource cts) : I
         if (sessionStatusMessageLiveTiming.Value.Equals("Finalised", StringComparison.OrdinalIgnoreCase) && _hasStarted)
         {
             logger.LogInformation("[Formula 3] Session finalized, closing API connection");
-            OnSessionFinishedAsync();
+            OnSessionFinished();
 
             return;
         }
@@ -157,6 +168,29 @@ public class Formula3(ILogger<Formula3> logger, CancellationTokenSource cts) : I
         return new Dictionary<EventDto, SessionDto[]>();
     }
 
+    private void HandleEventMessage(string topic, JObject data)
+    {
+        switch (topic)
+        {
+            case "trackfeed":
+                var trackFeedMessage = data.ToObject<TrackStatusMessageLiveTimingDto>();
+                if (trackFeedMessage is null)
+                    return;
+
+                ParseTrackStatusMessage(trackFeedMessage);
+                break;
+            case "sessionfeed":
+                var sessionFeedMessage = data.ToObject<SessionStatusMessageLiveTimingDto>();
+                if (sessionFeedMessage is null)
+                    return;
+
+                ParseSessionStatusMessageAsync(sessionFeedMessage);
+                break;
+            default:
+                logger.LogWarning("[Formula 2] Unknown event message received");
+                break;
+        }
+    }
 
     /// <summary>
     /// Invokes the FlagPares event with the required arguments
@@ -172,46 +206,11 @@ public class Formula3(ILogger<Formula3> logger, CancellationTokenSource cts) : I
     /// <summary>
     /// Invokes the SessionFinished event.
     /// </summary>
-    private void OnSessionFinishedAsync()
+    private void OnSessionFinished()
     {
         Stop();
 
         SessionFinished?.Invoke(this, EventArgs.Empty);
         SessionFinished = null;
-    }
-
-    /// <summary>
-    /// Parses the incoming Tack Feed message to get the current flag of the session.
-    /// </summary>
-    /// <param name="message">Message argument data received from Formula 2 API.</param>
-    private void HandleTrackFeedMessage(JsonArray message)
-    {
-        logger.LogInformation("[Formula 3] Parsing track feed message");
-
-        var trackStatusMessage = message[1]?.Deserialize<TrackStatusMessageLiveTimingDto>();
-        if (trackStatusMessage is null)
-        {
-            logger.LogError("[Formula 3] Invalid track status message received");
-            return;
-        }
-
-        ParseTrackStatusMessage(trackStatusMessage);
-    }
-
-    /// <summary>
-    /// Parses the incoming Session Feed message to check if the session is finished.
-    /// </summary>
-    /// <param name="message">Message argument data received from Formula 3 API.</param>
-
-    private void HandleSessionFeedMessageAsync(JsonArray message)
-    {
-        logger.LogInformation("[Formula 3] Parsing session feed message");
-        var sessionStatusMessage = message[1]?.Deserialize<SessionStatusMessageLiveTimingDto>();
-        if (sessionStatusMessage is null) {
-            logger.LogError("[Formula 3] Invalid session feed message received");
-            return;
-        }
-
-        ParseSessionStatusMessageAsync(sessionStatusMessage);
     }
 }
