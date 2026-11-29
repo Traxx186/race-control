@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.AspNet.SignalR.Client;
+using Newtonsoft.Json.Linq;
 using RaceControl.Data.Dtos;
 using RaceControl.Data.Dtos.LiveTimingDtos;
 using RaceControl.Data.Enums;
@@ -68,8 +69,8 @@ public class Formula2(
 #endif
 
         _proxy = _connection.CreateHubProxy("streaming");
-        _proxy.On<string, JsonNode>("trackfeed", (time, data) => logger.LogInformation(data.ToJsonString()));
-        _proxy.On<string, JsonNode>("sessionfeed", (time, data) => logger.LogInformation(data.ToJsonString()));
+        _proxy.On<string, JObject>("trackfeed", (_, data) => HandleEventMessage("trackfeed", data));
+        _proxy.On<string, JObject>("sessionfeed", (_, data) => HandleEventMessage("sessionfeed", data));
 
         await Task.WhenAny(_connection!.Start(), Task.Delay(Timeout.Infinite, cts.Token));
         await Task.WhenAny(_proxy!.Invoke("JoinFeeds", "F2", Feeds), Task.Delay(Timeout.Infinite, cts.Token));
@@ -80,11 +81,15 @@ public class Formula2(
     {
         FlagParsed = null;
 
+        if (!_hasStarted || _connection is null)
+            return;
+
         logger.LogInformation("[Formula 2] Closing API connection");
+        _hasStarted = false;
+
         _connection?.Stop();
         _proxy = null;
         _connection = null;
-        _hasStarted = false;
     }
 
 
@@ -187,6 +192,30 @@ public class Formula2(
 
         events[@event] = sessions;
         return events;
+    }
+
+    private void HandleEventMessage(string topic, JObject data)
+    {
+        switch (topic)
+        {
+            case "trackfeed":
+                var trackFeedMessage = data.ToObject<TrackStatusMessageLiveTimingDto>();
+                if (trackFeedMessage is null)
+                    return;
+
+                ParseTrackStatusMessage(trackFeedMessage);
+                break;
+            case "sessionfeed":
+                var sessionFeedMessage = data.ToObject<SessionStatusMessageLiveTimingDto>();
+                if (sessionFeedMessage is null)
+                    return;
+
+                ParseSessionStatusMessageAsync(sessionFeedMessage);
+                break;
+            default:
+                logger.LogWarning("[Formula 2] Unknown event message received");
+                break;
+        }
     }
 
     /// <summary>
