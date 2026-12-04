@@ -1,4 +1,5 @@
 using AutoMapper;
+using AutoMapper.AspNet.OData;
 using AutoMapper.QueryableExtensions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OData.Query;
@@ -16,27 +17,25 @@ public class EventsController(
     IMapper mapper) : ODataController
 {
     [HttpGet]
-    [EnableQuery(PageSize = 100)]
-    public IQueryable<EventDto> Get()
+    public async Task<ActionResult<IEnumerable<EventDto>>> Get(ODataQueryOptions<EventDto> options)
     {
         logger.LogInformation("[OData] Requesting registered events");
 
-        return raceControlContext.Events
-            .ProjectTo<EventDto>(mapper.ConfigurationProvider)
-            .AsSplitQuery();
+        var query = await raceControlContext.Events
+            .GetQueryAsync(mapper, options);
+
+        return Ok(query);
     }
 
     [HttpGet]
-    [EnableQuery]
-    public SingleResult<EventDto> Get([FromRoute] int key)
+    public async Task<ActionResult<EventDto>> Get(ODataQueryOptions<EventDto> options, [FromRoute] int key)
     {
         logger.LogInformation("[OData] Requesting registered event with id {key}", key);
 
         var query = raceControlContext.Events
             .Where(c => c.Id == key)
-            .ProjectTo<EventDto>(mapper.ConfigurationProvider)
-            .AsSplitQuery();
+            .GetQueryAsync(mapper, options);
 
-        return SingleResult.Create(query);
+        return Ok(await query);
     }
 }

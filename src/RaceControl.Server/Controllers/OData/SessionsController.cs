@@ -1,4 +1,5 @@
 using AutoMapper;
+using AutoMapper.AspNet.OData;
 using AutoMapper.QueryableExtensions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OData.Query;
@@ -16,27 +17,25 @@ public class SessionsController(
     IMapper mapper) : ODataController
 {
     [HttpGet]
-    [EnableQuery(PageSize = 100)]
-    public IQueryable<SessionDto> Get()
+    public async Task<ActionResult<IEnumerable<SessionDto>>> Get(ODataQueryOptions<SessionDto> options)
     {
         logger.LogInformation("[OData] Requesting registered sessions");
 
-        return raceControlContext.Sessions
-            .ProjectTo<SessionDto>(mapper.ConfigurationProvider)
-            .AsSplitQuery();
+        var query = await raceControlContext.Sessions
+            .GetQueryAsync(mapper, options);
+
+        return Ok(query);
     }
 
     [HttpGet]
-    [EnableQuery]
-    public SingleResult<SessionDto> Get([FromRoute] int key)
+    public async Task<ActionResult<SessionDto>> Get(ODataQueryOptions<SessionDto> options, [FromRoute] int key)
     {
         logger.LogInformation("[OData] Requesting registered session with id {key}", key);
 
-        var query = raceControlContext.Sessions
+        var query = await raceControlContext.Sessions
             .Where(c => c.Id == key)
-            .ProjectTo<SessionDto>(mapper.ConfigurationProvider)
-            .AsSplitQuery();
+            .GetQueryAsync(mapper, options);
 
-        return SingleResult.Create(query);
+        return Ok(query);
     }
 }

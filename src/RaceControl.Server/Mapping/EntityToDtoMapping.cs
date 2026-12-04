@@ -8,9 +8,16 @@ public class EntityToDtoMapping : Profile
 {
     public EntityToDtoMapping()
     {
-        CreateMap<Championship, ChampionshipDto>();
-        CreateMap<Event, EventDto>();
-        CreateMap<Session, SessionDto>();
-        CreateMap<RaceControlMessage, RaceControlMessageDto>();
+        CreateMap<Championship, ChampionshipDto>()
+            .ForAllMembers(opt => opt.ExplicitExpansion());
+
+        CreateMap<Event, EventDto>()
+            .ForAllMembers(opt => opt.ExplicitExpansion());
+
+        CreateMap<Session, SessionDto>()
+            .ForAllMembers(opt => opt.ExplicitExpansion());
+
+        CreateMap<RaceControlMessage, RaceControlMessageDto>()
+            .ForAllMembers(opt => opt.ExplicitExpansion());
     }
 }

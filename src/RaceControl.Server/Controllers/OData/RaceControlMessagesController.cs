@@ -1,4 +1,5 @@
 using AutoMapper;
+using AutoMapper.AspNet.OData;
 using AutoMapper.QueryableExtensions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OData.Query;
@@ -16,27 +17,25 @@ public class RaceControlMessagesController(
     IMapper mapper) : ODataController
 {
     [HttpGet]
-    [EnableQuery(PageSize = 100)]
-    public IQueryable<RaceControlMessageDto> Get()
+    public async Task<ActionResult<IEnumerable<RaceControlMessageDto>>> Get(ODataQueryOptions<RaceControlMessageDto> options)
     {
         logger.LogInformation("[OData] Requesting registered race control messages");
 
-        return raceControlContext.RacesControlMessages
-            .ProjectTo<RaceControlMessageDto>(mapper.ConfigurationProvider)
-            .AsSplitQuery();
+        var query = await raceControlContext.RacesControlMessages
+            .GetQueryAsync(mapper, options);
+
+        return Ok(query);
     }
 
     [HttpGet]
-    [EnableQuery]
-    public SingleResult<RaceControlMessageDto> Get([FromRoute] int key)
+    public async Task<ActionResult<RaceControlMessageDto>> Get(ODataQueryOptions<RaceControlMessageDto> options, [FromRoute] int key)
     {
         logger.LogInformation("[OData] Requesting registered race control message with id {key}", key);
 
-        var query = raceControlContext.RacesControlMessages
+        var query = await raceControlContext.RacesControlMessages
             .Where(c => c.Id == key)
-            .ProjectTo<RaceControlMessageDto>(mapper.ConfigurationProvider)
-            .AsSplitQuery();
+            .GetQueryAsync(mapper, options);
 
-        return SingleResult.Create(query);
+        return Ok(query);
     }
 }

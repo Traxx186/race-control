@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using AutoMapper;
+using AutoMapper.AspNet.OData;
 using AutoMapper.QueryableExtensions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OData.Query;
@@ -20,28 +21,26 @@ public partial class ChampionshipsController(
     private static partial Regex SanitizeInputRegex();
 
     [HttpGet]
-    [EnableQuery]
-    public IQueryable<ChampionshipDto> Get()
+    public async Task<ActionResult<IEnumerable<ChampionshipDto>>> Get(ODataQueryOptions<ChampionshipDto> options)
     {
         logger.LogInformation("[OData] Requesting registered championships");
 
-        return raceControlContext.Championships
-            .ProjectTo<ChampionshipDto>(mapper.ConfigurationProvider)
-            .AsSplitQuery();
+        var query = await raceControlContext.Championships
+            .GetQueryAsync(mapper, options);
+
+        return Ok(query);
     }
 
     [HttpGet]
-    [EnableQuery]
-    public SingleResult<ChampionshipDto> Get([FromRoute] string key)
+    public async Task<ActionResult<ChampionshipDto>> Get(ODataQueryOptions<ChampionshipDto> options, [FromRoute] string key)
     {
         key = SanitizeInputRegex().Replace(key, string.Empty);
         logger.LogInformation("[OData] Requesting registered championship with id {key}", key);
 
-        var query = raceControlContext.Championships
+        var query = await raceControlContext.Championships
             .Where(c => c.Id == key)
-            .ProjectTo<ChampionshipDto>(mapper.ConfigurationProvider)
-            .AsSplitQuery();
+            .GetQueryAsync(mapper, options);
 
-        return SingleResult.Create(query);
+        return Ok(query);
     }
 }
