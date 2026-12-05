@@ -12,11 +12,6 @@ public interface IChampionshipService
     bool HasSessionActive { get; }
 
     /// <summary>
-    /// Returns the currently active session, if there is any.
-    /// </summary>
-    Session? ActiveSession { get; }
-
-    /// <summary>
     /// The currently active category.
     /// </summary>
     IChampionship? ActiveChampionship { get; }

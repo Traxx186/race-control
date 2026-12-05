@@ -15,19 +15,11 @@ public sealed class ChampionshipService(
     /// </summary>
     private IChampionship? _activeChampionship;
 
-    /// <summary>
-    /// The currently active session.
-    /// </summary>
-    private Session? _activeSession;
-
     /// <inheritdoc/>
     public SortedList<DateTime, FlagDataSignalrDto> FlagQueue { get; } = new();
 
     /// <inheritdoc/>
-    public bool HasSessionActive => _activeSession != null;
-
-    /// <inheritdoc/>
-    public Session? ActiveSession => _activeSession;
+    public bool HasSessionActive => _activeChampionship != null;
 
     /// <inheritdoc/>
     public IChampionship? ActiveChampionship => _activeChampionship;
@@ -35,17 +27,15 @@ public sealed class ChampionshipService(
     /// <inheritdoc/>
     public async Task StartCategoryAsync(Session session)
     {
-        _activeSession ??= session;
-
-        if (!TryGetChampionship(_activeSession.Event.ChampionshipId, out _activeChampionship))
+        if (!TryGetChampionship(session.Event.ChampionshipId, out _activeChampionship))
             return;
 
-        logger.LogInformation("[Category Service] Starting API connection for session with key {key}", _activeSession.Event.ChampionshipId);
+        logger.LogInformation("[Category Service] Starting API connection for session with key {key}", session.Event.ChampionshipId);
 
         _activeChampionship!.FlagParsed += (_, args) => EnqueueFlag(new FlagDataSignalrDto { Flag = args.Flag, Driver = args.Driver });
         _activeChampionship!.SessionFinished += async (_, _) => await StopActiveCategoryAsync();
 
-        await _activeChampionship.StartAsync();
+        await _activeChampionship.StartAsync(session);
     }
 
     /// <inheritdoc/>
@@ -56,7 +46,6 @@ public sealed class ChampionshipService(
         logger.LogInformation("[Category Service] Closing the active category");
         FlagQueue.Clear();
         _activeChampionship = null;
-        _activeSession = null;
     }
 
     /// <inheritdoc/>

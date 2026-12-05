@@ -1,17 +1,25 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using AutoMapper;
 using RaceControl.Data.Dtos;
 using RaceControl.Data.Dtos.LiveTimingDtos;
 using RaceControl.Data.Enums;
 using RaceControl.Data.Events;
+using RaceControl.Database;
+using RaceControl.Database.Entities;
 
 namespace RaceControl.Server.Championships;
 
 public class Formula1(
     ILogger<Formula1> logger,
     IHttpClientFactory httpClientFactory,
-    CancellationTokenSource cts) : IChampionship
+    RaceControlContext raceControlContext,
+    CancellationTokenSource cts,
+    IMapper mapper) : IChampionship
 {
+    /// <inheritdoc/>
+    public Session? ActiveSession { get; private set; }
+
     /// <inheritdoc/>
     public bool Connected => true;
 
@@ -28,8 +36,9 @@ public class Formula1(
 
     /// <inheritdoc/>
     /// Live timing is handled by client module.
-    public Task StartAsync()
+    public Task StartAsync(Session session)
     {
+        ActiveSession = session;
         return Task.CompletedTask;
     }
 
@@ -37,13 +46,20 @@ public class Formula1(
     /// Live timing is handled by client module.
     public void Stop()
     {
-        return;
+        ActiveSession = null;
     }
 
     /// <inheritdoc/>
-    public void ParseRaceControlMessage(RaceControlMessageLiveTimingDto raceControlMessageLiveTiming)
+    public async Task ParseRaceControlMessageAsync(RaceControlMessageLiveTimingDto raceControlMessageLiveTiming)
     {
-        logger.LogInformation("[Formula 1] Parsing race control message");
+        logger.LogInformation("[Formula 1] Log race control message");
+        var message = mapper.Map<RaceControlMessage>(raceControlMessageLiveTiming);
+        message.SessionId = ActiveSession!.Id;
+
+        raceControlContext.RacesControlMessages.Add(message);
+        await raceControlContext.SaveChangesAsync(cancellationToken: _cancellationToken);
+
+        logger.LogInformation("[Formula 1] Parse race control message");
 
         // Checks if the slippery surface flag is shown.
         if (raceControlMessageLiveTiming.Message.Contains("slippery", StringComparison.OrdinalIgnoreCase))
@@ -118,8 +134,15 @@ public class Formula1(
     }
 
     /// <inheritdoc/>
-    public void ParseSessionStatusMessageAsync(SessionStatusMessageLiveTimingDto sessionStatusMessageLiveTiming)
+    public async Task ParseSessionStatusMessageAsync(SessionStatusMessageLiveTimingDto sessionStatusMessageLiveTiming)
     {
+        logger.LogInformation("[Formula 1] Log session status message");
+        var message = mapper.Map<RaceControlMessage>(sessionStatusMessageLiveTiming);
+        message.SessionId = ActiveSession!.Id;
+
+        raceControlContext.RacesControlMessages.Add(message);
+        await raceControlContext.SaveChangesAsync(cancellationToken: _cancellationToken);
+
         logger.LogInformation("[Formula 1] Parsing session status message");
 
         if (sessionStatusMessageLiveTiming.Status.Equals("started", StringComparison.OrdinalIgnoreCase))

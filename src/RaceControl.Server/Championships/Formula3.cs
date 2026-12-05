@@ -6,6 +6,7 @@ using RaceControl.Data.Dtos;
 using RaceControl.Data.Dtos.LiveTimingDtos;
 using RaceControl.Data.Enums;
 using RaceControl.Data.Events;
+using RaceControl.Database.Entities;
 
 namespace RaceControl.Server.Championships;
 
@@ -19,6 +20,9 @@ public class Formula3(
     /// Which SignalR feeds to subscribe to when connection to the live timing API.
     /// </summary>
     private static readonly string[] Feeds = ["status"];
+
+    /// <inheritdoc/>
+    public Session? ActiveSession { get; private set; }
 
     /// <summary>
     /// The connection object.
@@ -45,10 +49,11 @@ public class Formula3(
     public bool Connected => _connection!.State == ConnectionState.Connected;
 
     /// <inheritdoc/>
-    public async Task StartAsync()
+    public async Task StartAsync(Session session)
     {
         logger.LogInformation("[Formula 3] Starting API connection");
 
+        ActiveSession = session;
         _connection = new HubConnection(LiveTimingUrl, useDefaultUrl: false);
         _connection.CookieContainer = new CookieContainer();
         _connection.Protocol = new Version(2, 1);
@@ -78,6 +83,7 @@ public class Formula3(
     public void Stop()
     {
         FlagParsed = null;
+        ActiveSession = null;
 
         if (!_hasStarted || _connection is null)
             return;
@@ -93,9 +99,9 @@ public class Formula3(
 
     /// <inheritdoc/>
     /// Formula 2 live timing API doesn't support Race control messages
-    public void ParseRaceControlMessage(RaceControlMessageLiveTimingDto raceControlMessageLiveTiming)
+    public Task ParseRaceControlMessageAsync(RaceControlMessageLiveTimingDto raceControlMessageLiveTiming)
     {
-        return;
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc/>
@@ -121,7 +127,7 @@ public class Formula3(
     }
 
     /// <inheritdoc/>
-    public void ParseSessionStatusMessageAsync(SessionStatusMessageLiveTimingDto sessionStatusMessageLiveTiming)
+    public Task ParseSessionStatusMessageAsync(SessionStatusMessageLiveTimingDto sessionStatusMessageLiveTiming)
     {
         if (sessionStatusMessageLiveTiming.Value.Equals("Started", StringComparison.OrdinalIgnoreCase))
         {
@@ -129,7 +135,7 @@ public class Formula3(
             OnFlagParsed(Flag.Clear);
             _hasStarted = true;
 
-            return;
+            return Task.CompletedTask;
         }
 
         if (sessionStatusMessageLiveTiming.Value.Equals("Finished", StringComparison.OrdinalIgnoreCase))
@@ -137,7 +143,7 @@ public class Formula3(
             logger.LogInformation("[Formula 3] Session finished");
             OnFlagParsed(Flag.Chequered);
 
-            return;
+            return Task.CompletedTask;
         }
 
         if (sessionStatusMessageLiveTiming.Value.Equals("Finalised", StringComparison.OrdinalIgnoreCase) && _hasStarted)
@@ -145,10 +151,11 @@ public class Formula3(
             logger.LogInformation("[Formula 3] Session finalized, closing API connection");
             OnSessionFinished();
 
-            return;
+            return Task.CompletedTask;
         }
 
         logger.LogInformation("[Formula 3] Session feed message ignored");
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc/>

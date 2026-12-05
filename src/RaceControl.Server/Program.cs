@@ -10,6 +10,7 @@ using RaceControl.Server;
 using RaceControl.Server.Championships;
 using RaceControl.Server.Hubs;
 using RaceControl.Server.Jobs;
+using RaceControl.Server.Mapping;
 using RaceControl.Server.Middleware;
 using RaceControl.Server.Services;
 using Serilog;
@@ -51,7 +52,11 @@ builder.Services.AddControllers()
     });
 
 // Configure automapper
-builder.Services.AddAutoMapper(_ => { }, typeof(Program));
+builder.Services.AddAutoMapper(cfg =>
+{
+    cfg.AddProfile<LiveTimingDtoToEntityMapping>();
+    cfg.AddProfile<EntityToDtoMapping>();
+});
 
 // Load signalr hubs and services to the web application.
 builder.Services.AddSignalR();
