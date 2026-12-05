@@ -9,7 +9,7 @@ using RaceControl.Server.Services;
 namespace RaceControl.Server.Jobs;
 
 public class FetchActiveSessionJob(
-    ILogger<SyncSessionsJob> logger,
+    ILogger<FetchActiveSessionJob> logger,
     IHubContext<RaceControlHub, IRaceControlHubClient> raceControlHubContext,
     RaceControlContext raceControlContext,
     IChampionshipService championshipService) : IJob

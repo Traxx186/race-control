@@ -1,10 +1,8 @@
 using AutoMapper;
-using AutoMapper.QueryableExtensions;
+using AutoMapper.AspNet.OData;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OData.Query;
-using Microsoft.AspNetCore.OData.Results;
 using Microsoft.AspNetCore.OData.Routing.Controllers;
-using Microsoft.EntityFrameworkCore;
 using RaceControl.Data.Dtos;
 using RaceControl.Database;
 
@@ -15,28 +13,39 @@ public class RaceControlMessagesController(
     RaceControlContext raceControlContext,
     IMapper mapper) : ODataController
 {
+    /// <summary>
+    /// Query settings to be applied on requests for this controller
+    /// </summary>
+    private static readonly QuerySettings querySettings = new()
+    {
+        ODataSettings = new ODataSettings()
+        {
+            PageSize = 100,
+            TimeZone = TimeZoneInfo.Utc
+        }
+    };
+
     [HttpGet]
-    [EnableQuery(PageSize = 100)]
-    public IQueryable<RaceControlMessageDto> Get()
+    public async Task<ActionResult<IEnumerable<RaceControlMessageDto>>> Get(ODataQueryOptions<RaceControlMessageDto> options)
     {
         logger.LogInformation("[OData] Requesting registered race control messages");
 
-        return raceControlContext.RacesControlMessages
-            .ProjectTo<RaceControlMessageDto>(mapper.ConfigurationProvider)
-            .AsSplitQuery();
+        var query = await raceControlContext.RacesControlMessages
+            .GetQueryAsync(mapper, options, querySettings);
+
+        return Ok(query);
     }
 
     [HttpGet]
-    [EnableQuery]
-    public SingleResult<RaceControlMessageDto> Get([FromRoute] int key)
+    public async Task<ActionResult<RaceControlMessageDto>> Get(ODataQueryOptions<RaceControlMessageDto> options, [FromRoute] int key)
     {
         logger.LogInformation("[OData] Requesting registered race control message with id {key}", key);
 
-        var query = raceControlContext.RacesControlMessages
+        var query = await raceControlContext.RacesControlMessages
             .Where(c => c.Id == key)
-            .ProjectTo<RaceControlMessageDto>(mapper.ConfigurationProvider)
-            .AsSplitQuery();
+            .GetQueryAsync(mapper, options, querySettings);
 
-        return SingleResult.Create(query);
+        var raceControlMessage = query.SingleOrDefault();
+        return raceControlMessage is null ? NotFound() : Ok(raceControlMessage);
     }
 }

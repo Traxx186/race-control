@@ -1,8 +1,7 @@
 using AutoMapper;
-using AutoMapper.QueryableExtensions;
+using AutoMapper.AspNet.OData;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OData.Query;
-using Microsoft.AspNetCore.OData.Results;
 using Microsoft.AspNetCore.OData.Routing.Controllers;
 using Microsoft.EntityFrameworkCore;
 using RaceControl.Data.Dtos;
@@ -15,28 +14,39 @@ public class SessionsController(
     RaceControlContext raceControlContext,
     IMapper mapper) : ODataController
 {
+    /// <summary>
+    /// Query settings to be applied on requests for this controller
+    /// </summary>
+    private static readonly QuerySettings querySettings = new()
+    {
+        ODataSettings = new ODataSettings()
+        {
+            PageSize = 100,
+            TimeZone = TimeZoneInfo.Utc
+        }
+    };
+
     [HttpGet]
-    [EnableQuery(PageSize = 100)]
-    public IQueryable<SessionDto> Get()
+    public async Task<ActionResult<IEnumerable<SessionDto>>> Get(ODataQueryOptions<SessionDto> options)
     {
         logger.LogInformation("[OData] Requesting registered sessions");
 
-        return raceControlContext.Sessions
-            .ProjectTo<SessionDto>(mapper.ConfigurationProvider)
-            .AsSplitQuery();
+        var query = await raceControlContext.Sessions
+            .GetQueryAsync(mapper, options, querySettings);
+
+        return Ok(query);
     }
 
     [HttpGet]
-    [EnableQuery]
-    public SingleResult<SessionDto> Get([FromRoute] int key)
+    public async Task<ActionResult<SessionDto>> Get(ODataQueryOptions<SessionDto> options, [FromRoute] int key)
     {
         logger.LogInformation("[OData] Requesting registered session with id {key}", key);
 
-        var query = raceControlContext.Sessions
+        var query = await raceControlContext.Sessions
             .Where(c => c.Id == key)
-            .ProjectTo<SessionDto>(mapper.ConfigurationProvider)
-            .AsSplitQuery();
+            .GetQueryAsync(mapper, options, querySettings);
 
-        return SingleResult.Create(query);
+        var session = await query.SingleOrDefaultAsync();
+        return session is null ? NotFound() : Ok(session);
     }
 }

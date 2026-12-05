@@ -1,10 +1,8 @@
 using AutoMapper;
-using AutoMapper.QueryableExtensions;
+using AutoMapper.AspNet.OData;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OData.Query;
-using Microsoft.AspNetCore.OData.Results;
 using Microsoft.AspNetCore.OData.Routing.Controllers;
-using Microsoft.EntityFrameworkCore;
 using RaceControl.Data.Dtos;
 using RaceControl.Database;
 
@@ -15,28 +13,39 @@ public class EventsController(
     RaceControlContext raceControlContext,
     IMapper mapper) : ODataController
 {
+    /// <summary>
+    /// Query settings to be applied on requests for this controller
+    /// </summary>
+    private static readonly QuerySettings querySettings = new()
+    {
+        ODataSettings = new ODataSettings
+        {
+            PageSize = 100,
+            TimeZone = TimeZoneInfo.Utc
+        }
+    };
+
     [HttpGet]
-    [EnableQuery(PageSize = 100)]
-    public IQueryable<EventDto> Get()
+    public async Task<ActionResult<IEnumerable<EventDto>>> Get(ODataQueryOptions<EventDto> options)
     {
         logger.LogInformation("[OData] Requesting registered events");
 
-        return raceControlContext.Events
-            .ProjectTo<EventDto>(mapper.ConfigurationProvider)
-            .AsSplitQuery();
+        var query = await raceControlContext.Events
+            .GetQueryAsync(mapper, options, querySettings);
+
+        return Ok(query);
     }
 
     [HttpGet]
-    [EnableQuery]
-    public SingleResult<EventDto> Get([FromRoute] int key)
+    public async Task<ActionResult<EventDto>> Get(ODataQueryOptions<EventDto> options, [FromRoute] int key)
     {
         logger.LogInformation("[OData] Requesting registered event with id {key}", key);
 
-        var query = raceControlContext.Events
+        var query = await raceControlContext.Events
             .Where(c => c.Id == key)
-            .ProjectTo<EventDto>(mapper.ConfigurationProvider)
-            .AsSplitQuery();
+            .GetQueryAsync(mapper, options, querySettings);
 
-        return SingleResult.Create(query);
+        var @event = query.SingleOrDefault();
+        return @event is null ? NotFound() : Ok(@event);
     }
 }
