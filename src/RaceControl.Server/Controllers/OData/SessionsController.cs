@@ -1,11 +1,8 @@
 using AutoMapper;
 using AutoMapper.AspNet.OData;
-using AutoMapper.QueryableExtensions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OData.Query;
-using Microsoft.AspNetCore.OData.Results;
 using Microsoft.AspNetCore.OData.Routing.Controllers;
-using Microsoft.EntityFrameworkCore;
 using RaceControl.Data.Dtos;
 using RaceControl.Database;
 
@@ -16,13 +13,25 @@ public class SessionsController(
     RaceControlContext raceControlContext,
     IMapper mapper) : ODataController
 {
+    /// <summary>
+    /// Query settings to be applied on requests for this controller
+    /// </summary>
+    private static readonly QuerySettings querySettings = new()
+    {
+        ODataSettings = new ODataSettings()
+        {
+            PageSize = 100,
+            TimeZone = TimeZoneInfo.Utc
+        }
+    };
+
     [HttpGet]
     public async Task<ActionResult<IEnumerable<SessionDto>>> Get(ODataQueryOptions<SessionDto> options)
     {
         logger.LogInformation("[OData] Requesting registered sessions");
 
         var query = await raceControlContext.Sessions
-            .GetQueryAsync(mapper, options);
+            .GetQueryAsync(mapper, options, querySettings);
 
         return Ok(query);
     }
@@ -34,7 +43,7 @@ public class SessionsController(
 
         var query = await raceControlContext.Sessions
             .Where(c => c.Id == key)
-            .GetQueryAsync(mapper, options);
+            .GetQueryAsync(mapper, options, querySettings);
 
         return Ok(query);
     }
