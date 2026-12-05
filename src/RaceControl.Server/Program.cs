@@ -56,6 +56,7 @@ builder.Services.AddAutoMapper(_ => { }, typeof(Program));
 // Load signalr hubs and services to the web application.
 builder.Services.AddSignalR();
 builder.Services.AddRazorPages();
+builder.Services.AddHostedService<EfCoreWarmupService>();
 builder.Services.AddHostedService<FlagBroadcastService>();
 builder.Services.AddSingleton(tokenSource);
 builder.Services.AddSingleton<ITrackStatusService, TrackStatusService>();
