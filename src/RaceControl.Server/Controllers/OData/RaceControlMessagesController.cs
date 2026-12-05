@@ -45,6 +45,7 @@ public class RaceControlMessagesController(
             .Where(c => c.Id == key)
             .GetQueryAsync(mapper, options, querySettings);
 
-        return Ok(query);
+        var raceControlMessage = query.SingleOrDefault();
+        return raceControlMessage is null ? NotFound() : Ok(raceControlMessage);
     }
 }

@@ -3,6 +3,7 @@ using AutoMapper.AspNet.OData;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OData.Query;
 using Microsoft.AspNetCore.OData.Routing.Controllers;
+using Microsoft.EntityFrameworkCore;
 using RaceControl.Data.Dtos;
 using RaceControl.Database;
 
@@ -45,6 +46,7 @@ public class SessionsController(
             .Where(c => c.Id == key)
             .GetQueryAsync(mapper, options, querySettings);
 
-        return Ok(query);
+        var session = await query.SingleOrDefaultAsync();
+        return session is null ? NotFound() : Ok(session);
     }
 }

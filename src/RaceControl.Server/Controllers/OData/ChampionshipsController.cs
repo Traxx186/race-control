@@ -38,6 +38,7 @@ public partial class ChampionshipsController(
             .Where(c => c.Id == key)
             .GetQueryAsync(mapper, options);
 
-        return Ok(query);
+        var championship = query.SingleOrDefault();
+        return championship is null ? NotFound() : Ok(championship);
     }
 }

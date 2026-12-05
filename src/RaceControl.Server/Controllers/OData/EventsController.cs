@@ -41,10 +41,11 @@ public class EventsController(
     {
         logger.LogInformation("[OData] Requesting registered event with id {key}", key);
 
-        var query = raceControlContext.Events
+        var query = await raceControlContext.Events
             .Where(c => c.Id == key)
             .GetQueryAsync(mapper, options, querySettings);
 
-        return Ok(await query);
+        var @event = query.SingleOrDefault();
+        return @event is null ? NotFound() : Ok(@event);
     }
 }
