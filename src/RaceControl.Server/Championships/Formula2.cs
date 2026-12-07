@@ -201,6 +201,11 @@ public class Formula2(
         return events;
     }
 
+    /// <summary>
+    /// Parses the received data and calls the next action based on the given topic.
+    /// </summary>
+    /// <param name="topic">The topic of the received data.</param>
+    /// <param name="data">The received data.</param>
     private void HandleEventMessage(string topic, JObject data)
     {
         switch (topic)
