@@ -23,11 +23,6 @@ public class Formula1(
     /// <inheritdoc/>
     public bool Connected => true;
 
-    /// <summary>
-    /// The global CancellationToken.
-    /// </summary>
-    private readonly CancellationToken _cancellationToken = cts.Token;
-
     /// <inheritdoc/>
     public event EventHandler<FlagChangedEventArgs>? FlagParsed;
 
@@ -57,7 +52,7 @@ public class Formula1(
         message.SessionId = ActiveSession!.Id;
 
         raceControlContext.RacesControlMessages.Add(message);
-        await raceControlContext.SaveChangesAsync(cancellationToken: _cancellationToken);
+        await raceControlContext.SaveChangesAsync(cancellationToken: cts.Token);
 
         logger.LogInformation("[Formula 1] Parse race control message");
 
@@ -141,10 +136,9 @@ public class Formula1(
         message.SessionId = ActiveSession!.Id;
 
         raceControlContext.RacesControlMessages.Add(message);
-        await raceControlContext.SaveChangesAsync(cancellationToken: _cancellationToken);
+        await raceControlContext.SaveChangesAsync(cancellationToken: cts.Token);
 
         logger.LogInformation("[Formula 1] Parsing session status message");
-
         if (sessionStatusMessageLiveTiming.Status.Equals("started", StringComparison.OrdinalIgnoreCase))
         {
             logger.LogInformation("[Formula 1] Session started");
@@ -171,7 +165,7 @@ public class Formula1(
         httpClient.DefaultRequestHeaders.Add("apiKey", Environment.GetEnvironmentVariable("APIKEY_F1API"));
 
         logger.LogInformation("[Formula 1] Fetch events in current season");
-        var data = await httpClient.GetFromJsonAsync<JsonObject>("/v1/editorial-eventlisting/events", cancellationToken: _cancellationToken);
+        var data = await httpClient.GetFromJsonAsync<JsonObject>("/v1/editorial-eventlisting/events", cancellationToken: cts.Token);
         var listedEvents = data?["events"]?.AsArray() ?? [];
         foreach (var @event in listedEvents)
         {
@@ -185,7 +179,7 @@ public class Formula1(
             };
 
             logger.LogInformation("[Formula 1] Fetch sessions of event {event}", currentEvent.Name);
-            var eventData = await httpClient.GetFromJsonAsync<JsonObject>($"/v1/event-tracker/meeting/{currentEvent.MeetingKey}", cancellationToken: _cancellationToken);
+            var eventData = await httpClient.GetFromJsonAsync<JsonObject>($"/v1/event-tracker/meeting/{currentEvent.MeetingKey}", cancellationToken: cts.Token);
             var eventSessions = eventData?["meetingContext"]?["timetables"]?.AsArray() ?? [];
             var sessions = eventSessions.Select(session => new SessionDto
             {

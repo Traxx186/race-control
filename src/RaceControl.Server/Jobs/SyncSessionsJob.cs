@@ -35,6 +35,7 @@ public class SyncSessionsJob(
             {
                 "f1" => championships.OfType<Formula1>().FirstOrDefault(),
                 "f2" => championships.OfType<Formula2>().FirstOrDefault(),
+                "fa" => championships.OfType<F1Academy>().FirstOrDefault(),
                 _ => null
             };
 

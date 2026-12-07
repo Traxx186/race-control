@@ -12,7 +12,7 @@ public class EfCoreWarmupService(
     {
         try
         {
-            logger.LogInformation("[EfCoreWarmupService] EF Core warmup started");
+            logger.LogInformation("[EF Core Warmup Service] EF Core warmup started");
             await raceControlContext.Sessions
                 .OrderBy(s => s.Id)
                 .Take(1)
@@ -20,7 +20,7 @@ public class EfCoreWarmupService(
         }
         catch (Exception ex)
         {
-            logger.LogError("[EfCoreWarmupService] EF Core warmup failed");
+            logger.LogError("[EF Core Warmup Service] EF Core warmup failed");
         }
     }
 
