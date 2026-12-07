@@ -74,6 +74,7 @@ public sealed class ChampionshipService(
             "f1" => championships.OfType<Formula1>().FirstOrDefault(),
             "f2" => championships.OfType<Formula2>().FirstOrDefault(),
             "f3" => championships.OfType<Formula3>().FirstOrDefault(),
+            "fa" => championships.OfType<F1Academy>().FirstOrDefault(),
             _ => null
         };
 
