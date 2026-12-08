@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Quartz;
 using RaceControl.Database;
@@ -12,14 +11,6 @@ public class SyncSessionsJob(
     ILogger<SyncSessionsJob> logger,
     IEnumerable<IChampionship> championships) : IJob
 {
-    /// <summary>
-    /// JSON Serialization options relevant for the F1 calendar API.
-    /// </summary>
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-    };
-
     /// <summary>
     /// <inheritdoc/>
     /// </summary>

@@ -16,9 +16,9 @@ public class RaceControlMessagesController(
     /// <summary>
     /// Query settings to be applied on requests for this controller
     /// </summary>
-    private static readonly QuerySettings querySettings = new()
+    private static readonly QuerySettings QuerySettings = new()
     {
-        ODataSettings = new ODataSettings()
+        ODataSettings = new ODataSettings
         {
             PageSize = 100,
             TimeZone = TimeZoneInfo.Utc
@@ -31,7 +31,7 @@ public class RaceControlMessagesController(
         logger.LogInformation("[OData] Requesting registered race control messages");
 
         var query = await raceControlContext.RacesControlMessages
-            .GetQueryAsync(mapper, options, querySettings);
+            .GetQueryAsync(mapper, options, QuerySettings);
 
         return Ok(query);
     }
@@ -43,7 +43,7 @@ public class RaceControlMessagesController(
 
         var query = await raceControlContext.RacesControlMessages
             .Where(c => c.Id == key)
-            .GetQueryAsync(mapper, options, querySettings);
+            .GetQueryAsync(mapper, options, QuerySettings);
 
         var raceControlMessage = query.SingleOrDefault();
         return raceControlMessage is null ? NotFound() : Ok(raceControlMessage);
