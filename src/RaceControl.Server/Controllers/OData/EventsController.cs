@@ -16,7 +16,7 @@ public class EventsController(
     /// <summary>
     /// Query settings to be applied on requests for this controller
     /// </summary>
-    private static readonly QuerySettings querySettings = new()
+    private static readonly QuerySettings QuerySettings = new()
     {
         ODataSettings = new ODataSettings
         {
@@ -31,7 +31,7 @@ public class EventsController(
         logger.LogInformation("[OData] Requesting registered events");
 
         var query = await raceControlContext.Events
-            .GetQueryAsync(mapper, options, querySettings);
+            .GetQueryAsync(mapper, options, QuerySettings);
 
         return Ok(query);
     }
@@ -43,7 +43,7 @@ public class EventsController(
 
         var query = await raceControlContext.Events
             .Where(c => c.Id == key)
-            .GetQueryAsync(mapper, options, querySettings);
+            .GetQueryAsync(mapper, options, QuerySettings);
 
         var @event = query.SingleOrDefault();
         return @event is null ? NotFound() : Ok(@event);

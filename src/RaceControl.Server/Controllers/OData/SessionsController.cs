@@ -17,12 +17,12 @@ public class SessionsController(
     /// <summary>
     /// Query settings to be applied on requests for this controller
     /// </summary>
-    private static readonly QuerySettings querySettings = new()
+    private static readonly QuerySettings QuerySettings = new()
     {
-        ODataSettings = new ODataSettings()
+        ODataSettings = new ODataSettings
         {
             PageSize = 100,
-            TimeZone = TimeZoneInfo.Utc
+            TimeZone = TimeZoneInfo.Utc,
         }
     };
 
@@ -32,7 +32,7 @@ public class SessionsController(
         logger.LogInformation("[OData] Requesting registered sessions");
 
         var query = await raceControlContext.Sessions
-            .GetQueryAsync(mapper, options, querySettings);
+            .GetQueryAsync(mapper, options, QuerySettings);
 
         return Ok(query);
     }
@@ -44,7 +44,7 @@ public class SessionsController(
 
         var query = await raceControlContext.Sessions
             .Where(c => c.Id == key)
-            .GetQueryAsync(mapper, options, querySettings);
+            .GetQueryAsync(mapper, options, QuerySettings);
 
         var session = await query.SingleOrDefaultAsync();
         return session is null ? NotFound() : Ok(session);

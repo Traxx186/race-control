@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.AuthenticatedEncryption;
 using Microsoft.AspNetCore.DataProtection.AuthenticatedEncryption.ConfigurationModel;
@@ -51,7 +52,7 @@ builder.Services.AddControllers()
         options.EnableQueryFeatures(100).AddRouteComponents(routePrefix: "odata", model: EdmModelConfig.GetEdmModel());
     });
 
-// Configure automapper
+// Configure automapper.
 builder.Services.AddAutoMapper(cfg =>
 {
     cfg.AddProfile<LiveTimingDtoToEntityMapping>();
@@ -72,14 +73,19 @@ builder.Services.AddHttpClient("Formula1Api", httpClient =>
 {
     httpClient.BaseAddress = new Uri("https://api.formula1.com/");
     httpClient.DefaultRequestHeaders.Add("locale", "en");
-});
+    httpClient.DefaultRequestHeaders.Add("Accept", "application/json");
+}).ConfigurePrimaryHttpMessageHandler(handler => new SocketsHttpHandler
+    {
+        AutomaticDecompression = DecompressionMethods.All
+    });
 
-// Add the supported racing categories
+// Add the supported racing championships.
+builder.Services.AddSingleton<IChampionship, F1Academy>();
 builder.Services.AddSingleton<IChampionship, Formula1>();
 builder.Services.AddSingleton<IChampionship, Formula2>();
 builder.Services.AddSingleton<IChampionship, Formula3>();
 
-// Create the database connection and add the app database context to the services
+// Create the database connection and add the app database context to the services.
 builder.Services.AddDbContextPool<RaceControlContext>(opts => opts
     .UseNpgsql(builder.Configuration["DATABASE_URL"], optionsBuilder =>
     {
