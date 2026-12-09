@@ -106,13 +106,13 @@ public class Formula1(
     }
 
     /// <inheritdoc/>
-    public void ParseTrackStatusMessage(TrackStatusMessageLiveTimingDto trackStatusMessageLiveTiming)
+    public Task ParseTrackStatusMessageAsync(TrackStatusMessageLiveTimingDto trackStatusMessageLiveTiming)
     {
         logger.LogInformation("[Formula 1] Parsing track status message");
         if (!short.TryParse(trackStatusMessageLiveTiming.Status, out var status))
         {
             logger.LogError("[Formula 1] Invalid track status message received");
-            return;
+            return Task.CompletedTask;
         }
 
         var flag = status switch
@@ -126,6 +126,7 @@ public class Formula1(
         };
 
         OnFlagParsed(flag);
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc/>
