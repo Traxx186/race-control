@@ -280,7 +280,12 @@ public class Formula2(
         DateTime.ParseExact($"{timestamp}{offset}", "yyyy-MM-ddTHH:mm:ssK", CultureInfo.InvariantCulture)
             .ToUniversalTime();
 
-    private RaceControlMessage? ParseTrackStatusToRaceControlMessage(int status)
+    /// <summary>
+    /// Parses the numeric track status to a <see cref="RaceControlMessage"/> object.
+    /// </summary>
+    /// <param name="status">The status to parse.</param>
+    /// <returns>The parsed <see cref="RaceControlMessage"/>.</returns>
+    private static RaceControlMessage? ParseTrackStatusToRaceControlMessage(int status)
     {
         return status switch
         {
