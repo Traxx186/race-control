@@ -1,6 +1,8 @@
+using System.Text.RegularExpressions;
+
 namespace RaceControl.Database.Entities;
 
-public class Session
+public partial class Session
 {
     /// <summary>
     /// Unique identifier of the session.
@@ -46,6 +48,29 @@ public class Session
     /// The related <see cref="RaceControlMessage"/> of the Event.
     /// </summary>
     public ICollection<RaceControlMessage> RaceControlMessages { get; set; } = new List<RaceControlMessage>();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex WhitespaceRegex();
+
+    /// <summary>
+    /// Parses the given type to a <see cref="SessionType"/>.
+    /// </summary>
+    /// <param name="type">Type to parse.</param>
+    /// <returns>The parsed <see cref="SessionType"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">If the given type is not valid.</exception>
+    public static SessionType ParseSessionType(string type)
+    {
+        type = WhitespaceRegex().Replace(type.ToLowerInvariant(), string.Empty);
+        return type switch
+        {
+            "practice" => SessionType.Practice,
+            "qualifying" => SessionType.Qualifying,
+            "race" => SessionType.Race,
+            "sprintqualifying" => SessionType.SprintQualifying,
+            "sprintshootout" => SessionType.SprintShootout,
+            _ => throw new ArgumentOutOfRangeException(nameof(type), type, null)
+        };
+    }
 }
 
 public enum SessionType
