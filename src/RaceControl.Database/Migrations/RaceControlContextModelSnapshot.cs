@@ -199,15 +199,10 @@ namespace RaceControl.Database.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("start_time");
 
-                    b.Property<string>("Type")
-                        .IsRequired()
+                    b.Property<SessionType>("Type")
                         .HasMaxLength(255)
-                        .HasColumnType("character varying(255)")
-                        .HasColumnName("type");
-
-                    b.Property<SessionType>("Types")
                         .HasColumnType("session_type")
-                        .HasColumnName("types");
+                        .HasColumnName("type");
 
                     b.HasKey("Id")
                         .HasName("sessions_pkey");

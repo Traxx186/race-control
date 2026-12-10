@@ -20,9 +20,7 @@ public class Session
     /// <summary>
     /// The Session Type.
     /// </summary>
-    public string Type { get; set; }
-
-    public SessionType Types { get; set; }
+    public SessionType Type { get; set; }
 
     /// <summary>
     /// Start time of the Session in UTC.
