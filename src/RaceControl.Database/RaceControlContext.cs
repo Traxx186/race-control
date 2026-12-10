@@ -20,5 +20,6 @@ public class RaceControlContext(DbContextOptions<RaceControlContext> options) : 
 
         modelBuilder.HasPostgresEnum<MessageCategory>();
         modelBuilder.HasPostgresEnum<MessageScope>();
+        modelBuilder.HasPostgresEnum<SessionType>();
     }
 }

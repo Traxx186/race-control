@@ -22,6 +22,8 @@ public class Session
     /// </summary>
     public string Type { get; set; }
 
+    public SessionType Types { get; set; }
+
     /// <summary>
     /// Start time of the Session in UTC.
     /// </summary>
@@ -46,4 +48,13 @@ public class Session
     /// The related <see cref="RaceControlMessage"/> of the Event.
     /// </summary>
     public ICollection<RaceControlMessage> RaceControlMessages { get; set; } = new List<RaceControlMessage>();
+}
+
+public enum SessionType
+{
+    Practice,
+    Qualifying,
+    Race,
+    SprintQualifying,
+    SprintShootout
 }

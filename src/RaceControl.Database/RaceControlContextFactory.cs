@@ -17,6 +17,7 @@ public class RaceControlContextFactory : IDesignTimeDbContextFactory<RaceControl
                     builder.MigrationsAssembly(typeof(RaceControlContext).Assembly.GetName().Name);
                     builder.MapEnum<MessageCategory>();
                     builder.MapEnum<MessageScope>();
+                    builder.MapEnum<SessionType>();
                 })
             .UseSnakeCaseNamingConvention()
             .Options;

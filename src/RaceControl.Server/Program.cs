@@ -92,6 +92,7 @@ builder.Services.AddDbContextPool<RaceControlContext>(opts => opts
         optionsBuilder.MigrationsAssembly("RaceControl.Database");
         optionsBuilder.MapEnum<MessageCategory>();
         optionsBuilder.MapEnum<MessageScope>();
+        optionsBuilder.MapEnum<SessionType>();
     })
     .UseSnakeCaseNamingConvention()
 );

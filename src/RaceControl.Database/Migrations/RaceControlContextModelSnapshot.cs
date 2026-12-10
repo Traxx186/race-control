@@ -18,11 +18,12 @@ namespace RaceControl.Database.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "message_category", new[] { "car_event", "drs", "flag", "other", "safety_car", "session_status" });
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "message_scope", new[] { "driver", "sector", "track" });
+            NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "session_type", new[] { "practice", "qualifying", "race", "sprint_qualifying", "sprint_shootout" });
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("RaceControl.Database.Entities.Championship", b =>
@@ -203,6 +204,10 @@ namespace RaceControl.Database.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
                         .HasColumnName("type");
+
+                    b.Property<SessionType>("Types")
+                        .HasColumnType("session_type")
+                        .HasColumnName("types");
 
                     b.HasKey("Id")
                         .HasName("sessions_pkey");
