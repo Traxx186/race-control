@@ -1,5 +1,5 @@
 # Versions
-ARG DOTNET_IMAGE_VERSION=10.0-alpine
+ARG DOTNET_IMAGE_VERSION=11.0-alpine
 
 # Set appuser info
 ARG USER=race-control

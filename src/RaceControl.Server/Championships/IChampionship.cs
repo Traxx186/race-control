@@ -45,7 +45,7 @@ public interface IChampionship
     /// <summary>
     /// Parses the received track status message to relevant flag.
     /// </summary>
-    void ParseTrackStatusMessage(TrackStatusMessageLiveTimingDto trackStatusMessageLiveTiming);
+    Task ParseTrackStatusMessageAsync(TrackStatusMessageLiveTimingDto trackStatusMessageLiveTiming);
 
     /// <summary>
     /// Parses the session status message to relevant action.

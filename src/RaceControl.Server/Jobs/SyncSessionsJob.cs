@@ -55,7 +55,7 @@ public class SyncSessionsJob(
                     Event = events.Single(e => e.MeetingKey == s.Event.MeetingKey),
                     Name = s.Name,
                     Key = s.Key,
-                    Type = s.Type,
+                    Type = Session.ParseSessionType(s.Type),
                     StartTime = s.StartTime
                 })
                 .ToList();

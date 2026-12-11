@@ -31,6 +31,7 @@ public class RaceControlMessagesController(
         logger.LogInformation("[OData] Requesting registered race control messages");
 
         var query = await raceControlContext.RacesControlMessages
+            .OrderBy(c => c.Date)
             .GetQueryAsync(mapper, options, QuerySettings);
 
         return Ok(query);

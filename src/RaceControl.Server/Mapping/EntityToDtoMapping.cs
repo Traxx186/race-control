@@ -15,6 +15,7 @@ public class EntityToDtoMapping : Profile
             .ForAllMembers(opt => opt.ExplicitExpansion());
 
         CreateMap<Session, SessionDto>()
+            .ForMember(dest => dest.Type, opt => opt.MapFrom(src => src.Type.ToString()))
             .ForAllMembers(opt => opt.ExplicitExpansion());
 
         CreateMap<RaceControlMessage, RaceControlMessageDto>()

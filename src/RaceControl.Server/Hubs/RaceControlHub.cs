@@ -40,9 +40,9 @@ public class RaceControlHub(
         await championshipService.ActiveChampionship?.ParseRaceControlMessageAsync(raceControlMessageLiveTiming);
     }
 
-    public void SendTrackStatusMessage(TrackStatusMessageLiveTimingDto trackStatusMessageLiveTiming)
+    public async Task SendTrackStatusMessage(TrackStatusMessageLiveTimingDto trackStatusMessageLiveTiming)
     {
         logger.LogInformation("[RaceControlHub] Received track status message from client");
-        championshipService.ActiveChampionship?.ParseTrackStatusMessage(trackStatusMessageLiveTiming);
+        await championshipService.ActiveChampionship?.ParseTrackStatusMessageAsync(trackStatusMessageLiveTiming);
     }
 }

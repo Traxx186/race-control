@@ -1,12 +1,14 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
+using AutoMapper;
 using Microsoft.AspNet.SignalR.Client;
 using Newtonsoft.Json.Linq;
 using RaceControl.Data.Dtos;
 using RaceControl.Data.Dtos.LiveTimingDtos;
 using RaceControl.Data.Enums;
 using RaceControl.Data.Events;
+using RaceControl.Database;
 using RaceControl.Database.Entities;
 
 namespace RaceControl.Server.Championships;
@@ -14,7 +16,9 @@ namespace RaceControl.Server.Championships;
 public class Formula2(
     ILogger<Formula2> logger,
     IHttpClientFactory httpClientFactory,
-    CancellationTokenSource cts) : IChampionship
+    RaceControlContext raceControlContext,
+    CancellationTokenSource cts,
+    IMapper mapper) : IChampionship
 {
     private const string LiveTimingUrl = "https://ltss.fiaformula2.com/streaming";
 
@@ -74,8 +78,8 @@ public class Formula2(
 #endif
 
         _proxy = _connection.CreateHubProxy("streaming");
-        _proxy.On<string, JObject>("trackfeed", (_, data) => HandleEventMessage("trackfeed", data));
-        _proxy.On<string, JObject>("sessionfeed", (_, data) => HandleEventMessage("sessionfeed", data));
+        _proxy.On<string, JObject>("trackfeed", async (_, data) => await HandleEventMessageAsync("trackfeed", data));
+        _proxy.On<string, JObject>("sessionfeed", async (_, data) => await HandleEventMessageAsync("sessionfeed", data));
 
         await Task.WhenAny(_connection!.Start(), Task.Delay(Timeout.Infinite, cts.Token));
         await Task.WhenAny(_proxy!.Invoke("JoinFeeds", "F2", Feeds), Task.Delay(Timeout.Infinite, cts.Token));
@@ -107,12 +111,20 @@ public class Formula2(
     }
 
     /// <inheritdoc/>
-    public void ParseTrackStatusMessage(TrackStatusMessageLiveTimingDto trackStatusMessageLiveTiming)
+    public async Task ParseTrackStatusMessageAsync(TrackStatusMessageLiveTimingDto trackStatusMessageLiveTiming)
     {
         if (!short.TryParse(trackStatusMessageLiveTiming.Value, out var status))
         {
             logger.LogError("[Formula 2] Invalid track status message received");
             return;
+        }
+
+        var raceControlMessage = ParseTrackStatusToRaceControlMessage(status);
+        if (raceControlMessage is not null)
+        {
+            logger.LogInformation("[Formula 2] Log track status message");
+            raceControlContext.RacesControlMessages.Add(raceControlMessage);
+            await raceControlContext.SaveChangesAsync(cancellationToken: cts.Token);
         }
 
         var flag = status switch
@@ -129,15 +141,22 @@ public class Formula2(
     }
 
     /// <inheritdoc/>
-    public Task ParseSessionStatusMessageAsync(SessionStatusMessageLiveTimingDto sessionStatusMessageLiveTiming)
+    public async Task ParseSessionStatusMessageAsync(SessionStatusMessageLiveTimingDto sessionStatusMessageLiveTiming)
     {
+        logger.LogInformation("[Formula 2] Log session status message");
+        var message = mapper.Map<RaceControlMessage>(sessionStatusMessageLiveTiming);
+        message.SessionId = ActiveSession!.Id;
+
+        raceControlContext.RacesControlMessages.Add(message);
+        await raceControlContext.SaveChangesAsync(cancellationToken: cts.Token);
+
         if (sessionStatusMessageLiveTiming.Value.Equals("Started", StringComparison.OrdinalIgnoreCase))
         {
             logger.LogInformation("[Formula 2] Session started");
             OnFlagParsed(Flag.Clear);
             _hasStarted = true;
 
-            return Task.CompletedTask;
+            return;
         }
 
         if (sessionStatusMessageLiveTiming.Value.Equals("Finished", StringComparison.OrdinalIgnoreCase))
@@ -145,7 +164,7 @@ public class Formula2(
             logger.LogInformation("[Formula 2] Session finished");
             OnFlagParsed(Flag.Chequered);
 
-            return Task.CompletedTask;
+            return;
         }
 
         if (sessionStatusMessageLiveTiming.Value.Equals("Finalised", StringComparison.OrdinalIgnoreCase) && _hasStarted)
@@ -153,11 +172,10 @@ public class Formula2(
             logger.LogInformation("[Formula 2] Session finalized, closing API connection");
             OnSessionFinished();
 
-            return Task.CompletedTask;
+            return;
         }
 
         logger.LogInformation("[Formula 2] Session feed message ignored");
-        return Task.CompletedTask;
     }
 
     /// <inheritdoc/>
@@ -206,7 +224,7 @@ public class Formula2(
     /// </summary>
     /// <param name="topic">The topic of the received data.</param>
     /// <param name="data">The received data.</param>
-    private void HandleEventMessage(string topic, JObject data)
+    private async Task HandleEventMessageAsync(string topic, JObject data)
     {
         switch (topic)
         {
@@ -215,14 +233,14 @@ public class Formula2(
                 if (trackFeedMessage is null)
                     return;
 
-                ParseTrackStatusMessage(trackFeedMessage);
+                await ParseTrackStatusMessageAsync(trackFeedMessage);
                 break;
             case "sessionfeed":
                 var sessionFeedMessage = data.ToObject<SessionStatusMessageLiveTimingDto>();
                 if (sessionFeedMessage is null)
                     return;
 
-                ParseSessionStatusMessageAsync(sessionFeedMessage);
+                await ParseSessionStatusMessageAsync(sessionFeedMessage);
                 break;
             default:
                 logger.LogWarning("[Formula 2] Unknown event message received");
@@ -261,4 +279,59 @@ public class Formula2(
     private static DateTime ParseDateTime(string timestamp, string offset) =>
         DateTime.ParseExact($"{timestamp}{offset}", "yyyy-MM-ddTHH:mm:ssK", CultureInfo.InvariantCulture)
             .ToUniversalTime();
+
+    /// <summary>
+    /// Parses the numeric track status to a <see cref="RaceControlMessage"/> object.
+    /// </summary>
+    /// <param name="status">The status to parse.</param>
+    /// <returns>The parsed <see cref="RaceControlMessage"/>.</returns>
+    private static RaceControlMessage? ParseTrackStatusToRaceControlMessage(int status)
+    {
+        return status switch
+        {
+            1 => new RaceControlMessage
+            {
+                Message = "TRACK CLEAR",
+                Date = DateTime.UtcNow,
+                Category = MessageCategory.Flag,
+                Flag = "CLEAR",
+                Scope = MessageScope.Track
+            },
+            2 => new RaceControlMessage
+            {
+                Message = "YELLOW ON TRACK",
+                Date = DateTime.UtcNow,
+                Category = MessageCategory.Flag,
+                Flag = "YELLOW",
+                Scope = MessageScope.Track
+            },
+            4 => new RaceControlMessage
+            {
+                Message = "SAFETY CAR DEPLOYED",
+                Date = DateTime.UtcNow,
+                Category = MessageCategory.SafetyCar
+            },
+            5 => new RaceControlMessage
+            {
+                Message = "RED FLAG",
+                Date = DateTime.UtcNow,
+                Category = MessageCategory.Flag,
+                Flag = "RED",
+                Scope = MessageScope.Track
+            },
+            6 => new RaceControlMessage
+            {
+                Message = "VSC DEPLOYED",
+                Date = DateTime.UtcNow,
+                Category = MessageCategory.SafetyCar
+            },
+            7 => new RaceControlMessage
+            {
+                Message = "VSC ENDING",
+                Date = DateTime.UtcNow,
+                Category = MessageCategory.SafetyCar
+            },
+            _ => null
+        };
+    }
 }
