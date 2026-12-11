@@ -23,6 +23,7 @@ public class SessionsController(
         {
             PageSize = 100,
             TimeZone = TimeZoneInfo.Utc,
+
         }
     };
 
@@ -32,6 +33,7 @@ public class SessionsController(
         logger.LogInformation("[OData] Requesting registered sessions");
 
         var query = await raceControlContext.Sessions
+            .OrderBy(s => s.StartTime)
             .GetQueryAsync(mapper, options, QuerySettings);
 
         return Ok(query);
@@ -44,6 +46,7 @@ public class SessionsController(
 
         var query = await raceControlContext.Sessions
             .Where(c => c.Id == key)
+            .OrderBy(c => c.StartTime)
             .GetQueryAsync(mapper, options, QuerySettings);
 
         var session = await query.SingleOrDefaultAsync();

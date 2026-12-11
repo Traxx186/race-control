@@ -31,6 +31,7 @@ public class EventsController(
         logger.LogInformation("[OData] Requesting registered events");
 
         var query = await raceControlContext.Events
+            .OrderBy(c => c.StartTime)
             .GetQueryAsync(mapper, options, QuerySettings);
 
         return Ok(query);
